@@ -1,0 +1,49 @@
+<!doctype html><html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#141b24"><meta name="robots" content="noindex,nofollow">
+<title>WAR · Conquista Mundial</title><link rel="stylesheet" href="/board.css">
+<script type="module" src="/play.mjs"></script></head>
+<body>
+<header class="top"><div class="top-inner"><div class="mark" aria-hidden="true">W</div><div><strong>WAR</strong><small>Conquista Mundial</small></div><span class="pill top-tag">MESA ONLINE</span></div></header>
+<main>
+<section id="home" class="home" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <p class="kicker">Estratégia por turnos · 2 a 4 jogadores</p>
+    <h1 id="hero-title">O mapa é de todos.<br><em>Até o primeiro turno.</em></h1>
+    <p>Abra uma sala, mande o código para os amigos e disputem o tabuleiro. Cada um joga no seu aparelho, sem precisar criar conta.</p>
+    <div class="hero-board"><svg id="preview" viewBox="0 0 440 260" role="img" aria-label="Prévia do tabuleiro de territórios"></svg></div>
+  </div>
+  <div class="panel entrance"><h2>Preparar a mesa</h2>
+    <form id="entrance"><label for="name">Seu apelido</label><input id="name" autocomplete="nickname" placeholder="Ex.: Filipe" required minlength="2" maxlength="20">
+      <button class="primary" id="create" type="submit" name="operation" value="create" formnovalidate>Criar sala</button>
+      <p class="divider">Já tem um convite?</p>
+      <label for="code">Código da sala</label><input id="code" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="8 caracteres" maxlength="8">
+      <button class="secondary" type="submit" name="operation" value="join" formnovalidate>Entrar na sala</button>
+    </form><small>Partida rápida com regras próprias. Use apelido, não seu nome completo.</small>
+  </div>
+</section>
+<section id="game" hidden aria-labelledby="game-title">
+ <div class="room-top"><div><p class="kicker">Sala de amigos</p><h1 id="game-title" tabindex="-1">Tabuleiro <span id="room-code"></span></h1></div><div class="row"><button class="secondary" id="invite">Copiar convite</button><button class="quiet" id="leave">Voltar ao início</button></div></div>
+ <div id="lobby" class="panel lobby" hidden><div><p class="kicker">Aguardando jogadores</p><h2>Sua mesa está aberta.</h2><p>Convide até mais três pessoas. Quando todos entrarem, quem criou a sala pode começar.</p><p id="start-hint" class="hint"></p></div><div><button class="primary" id="start">Começar partida</button><button class="quiet" id="exit-lobby">Sair da sala</button></div></div>
+ <div class="game-grid">
+  <div class="panel map-card"><div class="map-heading"><div><p class="kicker">Tabuleiro</p><h2>Mapa da conquista</h2></div><span id="round">16 territórios</span></div>
+    <svg id="board" viewBox="0 0 440 260" aria-label="Mapa de jogo com territórios selecionáveis"></svg>
+    <div class="legend" id="legend"></div>
+  </div>
+  <aside class="game-side" aria-label="Informações da partida">
+   <div class="panel control-card"><p class="kicker" id="phase" aria-live="polite">Sala de espera</p><h2 id="turn-text">Quem joga?</h2><p id="instructions" class="hint"></p>
+    <ul id="players" aria-label="Jogadores na sala"></ul>
+    <div id="actions" hidden><div id="selection" class="selection" aria-live="polite"></div>
+     <label class="amount" id="amount-wrap" hidden>Quantidade <input id="amount" type="number" inputmode="numeric" min="1" value="1"></label>
+     <div class="commands"><button class="primary" id="action" hidden></button><button class="secondary" id="advance" hidden></button><button class="quiet" id="reset" hidden>Limpar seleção</button></div>
+    </div>
+   </div>
+   <div id="battle" class="panel battle" hidden><p class="kicker">Última disputa</p><div id="dice"></div></div>
+   <div class="panel history"><p class="kicker">Registro da sala</p><ul id="log"></ul></div>
+  </aside>
+ </div>
+</section>
+<div id="feedback" role="status" aria-live="polite" hidden></div>
+</main>
+<footer>Conquista Mundial · Projeto independente, sem vínculo com o jogo de tabuleiro oficial.</footer>
+</body></html>
