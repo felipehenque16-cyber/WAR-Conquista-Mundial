@@ -1,15 +1,22 @@
 # WAR · Conquista Mundial
 
-Jogo independente de estratégia por turnos, em português. Primeira versão para **2 a 4 pessoas**, cada uma no próprio aparelho. O tabuleiro e as regras são originais e simplificados.
+Adaptação digital independente em português, para **2 a 6 pessoas**. O tabuleiro incorpora os 42 territórios e os seis continentes da edição clássica, em cartografia vetorial própria e esquemática, sem reproduzir a arte da Grow. O modo de dois jogadores é uma adaptação. As salas antigas continuam com seu mapa e regras anteriores.
 
-1. Crie uma sala com um apelido e copie o convite.
-2. Seus amigos abrem o mesmo site, informam um apelido e entram pelo código.
-3. O anfitrião começa. Reforce, dispute territórios vizinhos com dados e faça até uma movimentação entre vizinhos por turno. Empates nos dados favorecem a defesa. Controle todos os 16 territórios para vencer.
+1. Crie uma sala com um apelido e copie o convite. O acesso ao site hospedado continua privado; convidados também precisam de autorização para abrir o site.
+2. Os amigos entram com o código da sala. O anfitrião começa. Cada pessoa vê apenas seu próprio objetivo secreto e suas cartas.
+3. A primeira rodada é de preparação. A partir da segunda, distribua os reforços, ataque, desloque exércitos e receba uma carta se conquistou território. Troque cartas por reforços, e cumpra o objetivo para vencer.
+4. Use **Regras** no site para consultar a sequência, os bônus e as regras de dados. A defesa rola automaticamente o número máximo de dados e o avanço após a conquista é automático nesta adaptação.
 
-A sala guarda suas jogadas e permite retomar no mesmo navegador. Use apelidos: jogadores da sala podem vê-los. Salas sem atualização por 24 horas expiram. Não limpe os dados do navegador no meio da partida.
+A sala guarda as jogadas e permite retomar no mesmo navegador. Use apelidos: os jogadores da sala podem vê-los. Salas sem atualização por 24 horas expiram.
 
-## Rodar e testar
+## Executar e testar
 
-Requer Node 24. Execute `npm test` para testar duas sessões, rodadas, validação de ações simultâneas e conquista. Execute `npm run dev` e abra `http://localhost:8789` em dois perfis ou janelas independentes. A versão local usa SQLite em memória; defina `WAR_SQLITE` para guardar partidas em um arquivo. Se for disponibilizar na rede local, defina `BIND=0.0.0.0` e use apenas uma rede confiável.
+Requer Node.js 24. Execute `npm test` para testar duas sessões, plano de turnos, mapa, cartas, objetivos, movimentos e concorrência. Execute `npm run dev` e abra `http://localhost:8789` em dois perfis independentes. A versão local usa SQLite em memória; defina `WAR_SQLITE` para guardar partidas em arquivo. Para disponibilizar na rede local, use `BIND=0.0.0.0` apenas em uma rede confiável.
 
-A versão hospedada usa um Worker com D1; configure a ligação `DB` e aplique a migração em `drizzle/`. O GitHub guarda o código: GitHub Pages sozinho não executa o servidor de salas. O arquivo `dist/server/index.js` é gerado por `npm run build`; a interface e o tabuleiro ficam incorporados nele. Não inclua chaves ou dados de salas no repositório.
+A versão hospedada usa um Worker com D1; configure a ligação `DB` e aplique a migração em `drizzle/`. O GitHub guarda o código, mas GitHub Pages sozinho não executa o servidor de salas. `npm run build` gera `dist/server/index.js`. Não inclua chaves ou dados de salas no repositório.
+
+## Referências
+
+- [Como jogar, Grow](https://www.grow.com.br/video-regras/)
+- [Manual da edição clássica, produzido pela Grow e hospedado pela Table Games](https://tablegames.com.br/wp-content/uploads/2017/10/war_manual_table_games.pdf)
+- [Relação de territórios e cartas, Gametrack](https://www.gametrack.com.br/jogos/war/instrucoes/tabelas.asp)

@@ -1,10 +1,10 @@
-import {board,zones,byId} from "/board.mjs";
+import {board,zones,byId,legacyBoard,legacyZones,coastlines,oceanLinks} from "/board.mjs";
 const $=id=>document.getElementById(id);
 const ns="http://www.w3.org/2000/svg";
 const codeRE=/^[2-9A-HJ-NP-Z]{8}$/;
 const saveKey="war-room-v1";
-const phaseLabel={lobby:"Sala de espera",reinforce:"1 · Reforços",attack:"2 · Ataque",move:"3 · Movimentação",done:"Fim de partida"};
-let room=null,token="",timer=0,busy=false,refreshing=false,from=null,to=null,noticeTimer=0,netFailed=false,sessionGeneration=0;
+const phaseLabel={lobby:"Sala de espera",reinforce:"1 · Reforços",attack:"2 · Ataque",move:"3 · Movimentação",setupEnd:"Fim da preparação",done:"Fim de partida"};
+let currentMap=null, tradePicked=[], room=null,token="",timer=0,busy=false,refreshing=false,from=null,to=null,noticeTimer=0,netFailed=false,sessionGeneration=0;
 const params=new URLSearchParams(location.search);
 const inviteCode=(params.get("sala")||"").toUpperCase();
 if(codeRE.test(inviteCode))$("code").value=inviteCode;
@@ -17,30 +17,52 @@ function save(){try{if(token&&room)localStorage.setItem(saveKey,JSON.stringify({
 function elem(tag,text,cl){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cl)e.className=cl;return e;}
 function vec(tag,attrs={}){const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;}
 function replace(id,values){$(id).replaceChildren(...values);}
-function pos(t){return [79+t.q*61+t.r*30.5,48+t.r*53];}
+const isClassic=()=>!room||room.mode==="classic";
+const getArea=id=>byId(id,isClassic());
+const mapBoard=()=>isClassic()?board:legacyBoard;
+const mapZones=()=>isClassic()?zones:legacyZones;
+const pos=t=>[t.x,t.y];
 function hex(t){
   const [x,y]=pos(t);
   return Array.from({length:6},(_,i)=>{
     const a=(i*60-30)*Math.PI/180;
-    return (x+33.25*Math.cos(a)).toFixed(1)+","+(y+33.25*Math.sin(a)).toFixed(1);
+    return (x+62*Math.cos(a)).toFixed(1)+","+(y+62*Math.sin(a)).toFixed(1);
   }).join(" ");
 }
 function player(id){return room?.players.find(p=>p.id===id);}
 function slot(id){const i=room?.players.findIndex(p=>p.id===id);return i>=0?i:0;}
 function active(){return room&&room.turn===room.me&&!["done","lobby"].includes(room.phase);}
-function neighborsFor(t){return from&&byId(from)?.neighbors.includes(t.id);}
+function neighborsFor(t){return from&&getArea(from)?.neighbors.includes(t.id);}
 function state(id){return room?.land[id];}
 function resetSelection(){from=null;to=null;}
-function makeMap(svg,isPreview=false){
-  svg.replaceChildren(vec("rect",{x:0,y:0,width:440,height:260,rx:15,class:"map-bg"}));
-  for(let y=18;y<246;y+=17)svg.append(vec("path",{class:"water",d:"M14 "+y+"h412"}));
-  for(const t of board){
-    const [x,y]=pos(t), cell=vec("g",{class:"cell z"+t.z,"data-key":t.id});
-    cell.append(vec("polygon",{points:hex(t)}));
+function arc(a,b){
+  const [x,y]=pos(a),[xx,yy]=pos(b);
+  const strength=Math.min(32,Math.hypot(xx-x,yy-y)/7);
+  return "M"+x+" "+y+" Q"+((x+xx)/2)+" "+((y+yy)/2-strength)+" "+xx+" "+yy;
+}
+function makeMap(svg,isPreview=false,isAtlas=true){
+  svg.replaceChildren(vec("rect",{x:0,y:0,width:950,height:490,rx:16,class:"atlas-ocean"}));
+  for(let y=38;y<480;y+=46)svg.append(vec("path",{class:"atlas-grid",d:"M14 "+y+"h922"}));
+  for(let x=55;x<930;x+=78)svg.append(vec("path",{class:"atlas-grid",d:"M"+x+" 18v451"}));
+  if(isAtlas){
+    for(const [z,d] of coastlines)svg.append(vec("path",{class:"atlas-land z"+z,d}));
+    for(const [x,y,name] of [[105,355,"PACÍFICO"],[341,358,"ATLÂNTICO"],[598,394,"ÍNDICO"],[871,271,"PACÍFICO"]]){
+      const text=vec("text",{x,y,class:"atlas-label","text-anchor":"middle"});text.textContent=name;svg.append(text);
+    }
+    for(const [a,b] of oceanLinks){
+      const d=b==="vladivostok"&&a==="alaska"?"M70 125Q45 110 9 116 M849 115Q899 95 944 108":arc(byId(a),byId(b));
+      svg.append(vec("path",{class:"atlas-link",d}));
+    }
+    const routes=vec("g",{class:"active-routes","aria-hidden":"true"});svg.append(routes);
+  }
+  for(const t of (isAtlas?board:legacyBoard)){
+    const [x,y]=pos(t),cell=vec("g",{class:"cell z"+t.z,"data-key":t.id});
+    cell.append(isAtlas?vec("circle",{cx:x,cy:y,r:isPreview?8:13}):vec("polygon",{points:hex(t)}));
     const title=vec("title");title.textContent=t.name;cell.append(title);
-    const count=vec("text",{x,y:y+3,"text-anchor":"middle",class:"troops"});count.textContent=isPreview?"●":"";
-    const code=vec("text",{x,y:y+16,"text-anchor":"middle",class:"cell-code"});code.textContent=String.fromCharCode(65+t.q)+(t.r+1);
-    cell.append(count,code);
+    const score=vec("text",{x,y:y+4,"text-anchor":"middle",class:isAtlas?"atlas-score":"troops"});
+    score.textContent=isPreview?"":"";
+    const code=vec("text",{x,y:y+(isAtlas?26:22),"text-anchor":"middle",class:isAtlas?"atlas-tag":"cell-code"});code.textContent=t.tag;
+    cell.append(score,code);
     if(!isPreview){
       cell.setAttribute("tabindex","0");cell.setAttribute("role","button");
       cell.addEventListener("click",()=>pick(t.id));
@@ -49,42 +71,82 @@ function makeMap(svg,isPreview=false){
     svg.append(cell);
   }
 }
-makeMap($("preview"),true);makeMap($("board"));
+makeMap($("preview"),true);
 function renderMap(){
-  for(const t of board){
-    const tile=state(t.id), node=$("board").querySelector('[data-key="'+t.id+'"]');
-    const can=active()&&from!==null&&neighborsFor(t)&&tile&&
-      ((room.phase==="attack"&&tile.owner!==room.me)||(room.phase==="move"&&tile.owner===room.me));
-    const name=tile?t.name+", "+player(tile.owner)?.name+", "+tile.troops+" tropa(s)":t.name+" · "+zones[t.z].name;
-    node.setAttribute("class","cell "+(tile?"p"+slot(tile.owner):"z"+t.z)+(t.id===from||t.id===to?" selected":"")+(can?" possible":""));
-    node.setAttribute("aria-label",name);
-    node.setAttribute("aria-pressed",String(t.id===from||t.id===to));
-    node.querySelector("title").textContent=name;
-    node.querySelector(".troops").textContent=tile?tile.troops:"";
+  if(currentMap!==isClassic()){
+    currentMap=isClassic();makeMap($("board"),false,currentMap);
   }
-  replace("legend",zones.map((z,i)=>{const s=elem("span",undefined,"z"+i);s.append(elem("i"),document.createTextNode(z.name+" (+2)"));return s;}));
+  const boardEl=$("board"), group=boardEl.querySelector(".active-routes"), focus=getArea(from||to);
+  if(group){
+    group.replaceChildren(...(focus?focus.neighbors.filter(b=>![focus.id,b].includes("alaska")||![focus.id,b].includes("vladivostok")).map(b=>vec("path",{class:"atlas-link highlight",d:arc(focus,getArea(b))})):[]));
+  }
+  const selected=$("territory").value;
+  const options=[new Option("Escolha no mapa ou na lista","")];
+  for(const t of mapBoard()){
+    const tile=state(t.id), node=boardEl.querySelector('[data-key="'+t.id+'"]');
+    const can=active()&&from!==null&&neighborsFor(t)&&tile&&((room.phase==="attack"&&tile.owner!==room.me)||(room.phase==="move"&&tile.owner===room.me));
+    const name=t.name+" · "+(tile?player(tile.owner)?.name+" · "+tile.troops+" exérc.":mapZones()[t.z].name);
+    node.setAttribute("class","cell "+(tile?"p"+slot(tile.owner):"z"+t.z)+(t.id===from||t.id===to?" selected":"")+(can?" possible":""));
+    node.setAttribute("aria-label",name);node.setAttribute("aria-pressed",String(t.id===from||t.id===to));
+    node.querySelector("title").textContent=name;
+    node.querySelector(".atlas-score,.troops").textContent=tile?tile.troops:"";
+    options.push(new Option(name,t.id));
+  }
+  $("territory").replaceChildren(...options);
+  $("territory").value=selected;
+  replace("legend",mapZones().map((z,i)=>{const s=elem("span",undefined,"z"+i);s.append(elem("i"),document.createTextNode(z.name+" (+"+z.bonus+")"));return s;}));
+}
+function renderPrivate(){
+  const panel=$("private-panel"),hand=room.hand||[];
+  panel.hidden=!room.objective;
+  if(panel.hidden)return;
+  $("objective").textContent=room.objective;
+  $("hand-count").textContent="("+hand.length+")";
+  $("trade-hint").textContent=active()&&room.phase==="reinforce"
+    ?(hand.length>=5?"Troca obrigatória. ":"")+"Próxima troca: +"+room.nextTrade+"."
+    :"As trocas são feitas no começo do seu turno.";
+  tradePicked=tradePicked.filter(id=>hand.some(card=>card.id===id));
+  const picks=hand.map(card=>{
+    const label=elem("label"), input=elem("input");
+    input.type="checkbox";input.checked=tradePicked.includes(card.id);
+    input.disabled=busy||!active()||room.phase!=="reinforce";
+    input.addEventListener("change",()=>{
+      tradePicked=input.checked?[...tradePicked,card.id]:tradePicked.filter(id=>id!==card.id);
+      $("trade").disabled=tradePicked.length!==3;
+    });
+    label.append(input,document.createTextNode(card.name+" · "+card.symbol));return label;
+  });
+  replace("hand",picks.length?picks:[elem("p","Sem cartas na mão.","hint")]);
+  $("trade").disabled=busy||!active()||room.phase!=="reinforce"||tradePicked.length!==3;
 }
 function renderActions(){
   const act=active(),a=$("action"),next=$("advance"),num=$("amount"),pre=$("amount-wrap"),selection=$("selection");
   $("actions").hidden=!act;
   if(!act)return;
-  const phase=room.phase,source=state(from),target=state(to), own=target?.owner===room.me;
-  const ready=source?.owner===room.me&&target&&byId(from)?.neighbors.includes(to);
-  a.hidden=false;next.hidden=false;pre.hidden=true;
+  const phase=room.phase,source=state(from),target=state(to),own=target?.owner===room.me;
+  const ready=source?.owner===room.me&&target&&getArea(from)?.neighbors.includes(to);
+  a.hidden=false;next.hidden=false;pre.hidden=true;$("amount-caption").textContent="Quantidade";
   if(phase==="reinforce"){
-    a.textContent="Aplicar reforços";a.disabled=!own||busy;
-    pre.hidden=!own;num.max=room.reserve;next.hidden=true;
+    a.textContent="Aplicar reforços";
+    const budget=isClassic()&&getArea(to)?room.general+room.restricted[getArea(to).z]:room.reserve;
+    a.disabled=!own||busy||budget<1||(room.hand?.length||0)>=5;
+    pre.hidden=!own||budget<1;num.max=Math.max(1,budget);next.hidden=true;
   }else if(phase==="attack"){
     a.textContent="Rolar dados";a.disabled=!(ready&&!own&&source.troops>1)||busy;
     next.textContent="Encerrar ataques";next.disabled=busy;
+    pre.hidden=!isClassic()||!ready;num.max=Math.max(1,Math.min(3,(source?.troops||1)-1));$("amount-caption").textContent="Dados de ataque";
+  }else if(phase==="setupEnd"){
+    a.hidden=true;next.textContent="Passar a vez";next.disabled=busy;
   }else{
-    a.textContent="Mover e passar vez";a.disabled=!(ready&&own&&source.troops>1)||busy;
-    next.textContent="Passar a vez sem mover";next.disabled=busy;
-    pre.hidden=a.disabled&&!ready;num.max=Math.max(1,(source?.troops||1)-1);
+    a.textContent=isClassic()?"Deslocar exércitos":"Mover e passar vez";
+    const budget=Math.min((source?.troops||1)-1,isClassic()?room.moveBudget?.[from]||0:Infinity);
+    a.disabled=!(ready&&own&&budget>0)||busy;
+    next.textContent=isClassic()?"Encerrar turno":"Passar a vez sem mover";next.disabled=busy;
+    pre.hidden=!ready||budget<1;num.max=Math.max(1,budget);
   }
   $("reset").hidden=!from&&!to;
   if(!pre.hidden)num.value=String(Math.max(1,Math.min(Number(num.value)||1,Number(num.max)||1)));
-  selection.textContent=[byId(from)?.name,byId(to)?.name].filter(Boolean).join("  →  ");
+  selection.textContent=[getArea(from)?.name,getArea(to)?.name].filter(Boolean).join("  →  ");
 }
 function render(){
   if(!room)return;
@@ -96,10 +158,10 @@ function render(){
   $("start").hidden=!ownHost;
   $("start").disabled=busy||room.players.length<2;
   $("start-hint").textContent=ownHost&&room.players.length<2?"Falta pelo menos mais uma pessoa.":ownHost?"Vocês já podem começar.":"A pessoa que criou a sala começa a partida.";
-  $("round").textContent=room.round?"Rodada "+room.round:"16 territórios";
+  $("round").textContent=room.round?"Rodada "+room.round:mapBoard().length+" territórios";
   const activePlayer=player(room.turn),winner=player(room.winner),count=id=>Object.values(room.land).filter(t=>t.owner===id).length;
-  $("turn-text").textContent=winner?winner.name+" venceu!":activePlayer?(active()?"Sua vez":"Vez de "+activePlayer.name):room.players.length+" de 4 jogadores";
-  const details={lobby:"Os jogadores que entram aparecem aqui.",done:"A partida terminou. Volte ao início para jogar outra.",reinforce:"Selecione um território seu e distribua os "+room.reserve+" reforço(s).",attack:"Selecione um território seu e um vizinho rival. Você pode atacar mais de uma vez.",move:"Mova tropas entre vizinhos seus, ou passe a vez."};
+  $("turn-text").textContent=winner?winner.name+" venceu!":activePlayer?(active()?"Sua vez":"Vez de "+activePlayer.name):room.players.length+" de "+(isClassic()?6:4)+" jogadores";
+  const details={lobby:"Os jogadores que entram aparecem aqui.",done:room.winnerObjective||"A partida terminou. Volte ao início para jogar outra.",reinforce:(isClassic()&&room.round===1?"Primeira rodada: só reforços. ":"")+"Distribua "+room.reserve+" reforço(s).",setupEnd:"Seus reforços foram colocados. Passe a vez para preparar o próximo jogador.",attack:"Selecione um território seu e um vizinho rival. Você pode atacar mais de uma vez.",move:"Mova tropas entre vizinhos seus, ou passe a vez."};
   $("instructions").textContent=active()||["lobby","done"].includes(room.phase)?details[room.phase]:(count(room.me)?"Acompanhe as jogadas no tabuleiro.":"Você ainda pode acompanhar o fim da partida.");
   replace("players",room.players.map((p,i)=>{
     const li=elem("li"),a=elem("span",undefined,"player-chip p"+i);
@@ -108,7 +170,7 @@ function render(){
     return li;
   }));
   replace("log",room.log.length?room.log.slice().reverse().map(message=>elem("li",message)):[elem("li","Nenhuma jogada ainda.")]);
-  renderMap();renderActions();
+  renderMap();renderActions();renderPrivate();
   const duel=room.lastFight;$("battle").hidden=!duel;
   if(duel){
     const lines=[["Ataque",duel.attacker],["Defesa",duel.defender]].map(([name,values])=>{
@@ -118,16 +180,17 @@ function render(){
   }
 }
 function pick(key){
-  if(!active()||busy){if(room?.phase!=="lobby")feedback("O tabuleiro atualiza a cada jogada.");return;}
+  if(!active()||busy||room.phase==="setupEnd"){const t=getArea(key);if(t)feedback(t.name+" · "+mapZones()[t.z].name);return;}
   const t=state(key),owner=t.owner===room.me;
   $("amount").value="1";
   if(room.phase==="reinforce"){
     if(owner){to=key;from=null;}else feedback("Selecione um território seu.");
-  }else if(room.phase==="attack"&&owner||room.phase==="move"&&owner&&(!from||!neighborsFor(byId(key)))){
+  }else if((room.phase==="attack"&&owner)||(room.phase==="move"&&owner&&(!from||!neighborsFor(getArea(key))))){
     if(t.troops<2){feedback("Deixe uma tropa na origem. Escolha um território com pelo menos duas.");return;}
     from=key;to=null;
-  }else if(from&&neighborsFor(byId(key))&&(room.phase==="attack"?!owner:owner))to=key;
+  }else if(from&&neighborsFor(getArea(key))&&(room.phase==="attack"?!owner:owner))to=key;
   else feedback("Selecione uma origem sua e depois um vizinho permitido.");
+  if(room.phase==="attack"&&to)$("amount").value=String(Math.min(3,state(from).troops-1));
   renderMap();renderActions();
 }
 async function api(path,data,auth=token){
@@ -142,7 +205,7 @@ async function api(path,data,auth=token){
 }
 function base(code){return "/api/room/"+code;}
 function setRoom(next,announce=false){
-  if(!room||room.phase!==next.phase||room.turn!==next.turn)resetSelection();
+  if(!room||room.phase!==next.phase||room.turn!==next.turn){resetSelection();tradePicked=[];}
   room=next;save();render();
   if(announce)$("game-title").focus();
 }
@@ -189,10 +252,19 @@ async function act(op,extra={}){
     const data=await api(base(room.code)+"/act",{op,rev:room.rev,...extra});
     if(op==="leave"){home(true);return;}
     if(op==="attack"&&data.room.land[to]?.owner===room.me)resetSelection();
+    if(op==="trade")tradePicked=[];
     setRoom(data.room);
   }catch(e){feedback(e.message||"A jogada não foi confirmada.");}
   finally{busy=false;render();sync();}
 }
+$("territory").onchange=()=>{if($("territory").value)pick($("territory").value);$("territory").value="";};
+$("zoom").onclick=()=>{
+  const zoom=$("map-scroll").classList.toggle("zoom");
+  $("zoom").textContent=zoom?"Ajustar mapa":"Ampliar mapa";$("zoom").setAttribute("aria-pressed",String(zoom));
+};
+$("open-rules").onclick=()=>$("rules").showModal();
+$("close-rules").onclick=()=>$("rules").close();
+$("trade").onclick=()=>act("trade",{ids:tradePicked});
 $("start").onclick=()=>act("start");
 $("exit-lobby").onclick=()=>act("leave");
 $("leave").onclick=()=>{

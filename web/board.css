@@ -55,3 +55,36 @@ input{background:#151e28;border:1px solid #64788a;color:var(--light);padding:10p
 footer{text-align:center;color:#9aaabc;font-size:.81rem;padding:10px 18px 28px}
 @media(max-width:750px){.home,.game-grid{grid-template-columns:minmax(0,1fr)}.hero-board{max-width:310px;margin-inline:auto}.room-top{align-items:start;flex-direction:column}.lobby{display:block}.lobby button{margin-top:10px}.map-card{padding:12px}.entrance{max-width:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Atlas: as seis regiões têm cores próprias; os marcadores mudam para a cor do jogador. */
+.z0{--shade:#ed9c5c}.z1{--shade:#9fca65}.z2{--shade:#7ebde3}.z3{--shade:#e993ac}.z4{--shade:#e9c75e}.z5{--shade:#aa97e3}
+.p4{--shade:#96ce86}.p5{--shade:#e8e6df}
+.atlas-land{fill:var(--shade);fill-opacity:.29;stroke:var(--shade);stroke-opacity:.7;stroke-width:1.25;stroke-linejoin:round}
+.atlas-ocean{fill:#152131}.atlas-grid{stroke:#aec8d4;stroke-opacity:.11;stroke-width:1;fill:none}
+.atlas-link{fill:none;stroke:#dce9f4;stroke-width:1.7;stroke-opacity:.56;stroke-dasharray:4 4;pointer-events:none}
+.atlas-link.highlight{stroke:#ffd18a;stroke-width:2.7;stroke-opacity:1;stroke-dasharray:none}
+.atlas-label{fill:#a8bacc;fill-opacity:.75;font:700 10px var(--sans);letter-spacing:.24em;pointer-events:none}
+.cell circle{fill:var(--shade);stroke:#18222c;stroke-width:2.5}
+.cell.selected circle,.cell:focus-visible circle{stroke:#fff1d1;stroke-width:4}
+.cell.possible circle{stroke:#fff1d1;stroke-width:3;stroke-dasharray:4 3}
+.cell:hover circle{stroke:#edf9ff;stroke-width:3}
+.cell .atlas-tag{fill:#eff5fd;font:800 10px var(--sans);paint-order:stroke;stroke:#15212c;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.cell .atlas-score{fill:#17202b;font:800 12px var(--sans);pointer-events:none}
+.map-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;color:var(--muted);font-size:.86rem}
+.map-tools label{display:flex;align-items:center;gap:6px;min-width:0;max-width:73%}
+.map-tools select{font:inherit;color:var(--light);min-height:42px;min-width:0;max-width:100%;padding:5px 9px;background:#17232e;border:1px solid var(--edge);border-radius:8px}
+.map-scroll{overflow:auto;scrollbar-color:#657c91 #18232e;margin-bottom:9px;border-radius:11px}
+.map-scroll.zoom #board{min-width:980px}
+#private-panel{margin-top:13px;padding:10px;border:1px solid #40505e;border-radius:9px;background:#15202a}
+#private-panel .kicker{margin-bottom:5px}
+#objective{font-size:.9rem;color:#e9e0c8;overflow-wrap:anywhere}
+#cards-box{margin-top:9px}#cards-box summary{cursor:pointer;color:#e4c994;min-height:36px}
+#trade-hint{font-size:.86rem;margin-bottom:8px}
+#hand{display:grid;gap:4px;margin-bottom:7px}
+#hand label{display:flex;align-items:center;gap:8px;font-size:.88rem;min-height:38px}
+#hand input{width:18px;min-height:auto;height:18px;accent-color:var(--warm)}
+#rules{background:#1b2834;color:var(--light);width:min(630px,92vw);max-height:85dvh;border:1px solid #607485;border-radius:15px;padding:22px}
+#rules::backdrop{background:#05070ad9}
+#rules a{color:var(--warm)}.rules-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+#rules ol{padding-left:22px}#rules li{margin-bottom:10px}
+@media(max-width:560px){.map-tools{align-items:start;flex-wrap:wrap}.map-tools label{max-width:100%;width:100%;display:grid}.map-tools select{width:100%}.map-card{padding:10px}.map-tools .quiet{min-height:40px}.atlas-label{font-size:12px}}
