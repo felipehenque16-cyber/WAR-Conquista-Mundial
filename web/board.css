@@ -88,3 +88,24 @@ footer{text-align:center;color:#9aaabc;font-size:.81rem;padding:10px 18px 28px}
 #rules a{color:var(--warm)}.rules-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
 #rules ol{padding-left:22px}#rules li{margin-bottom:10px}
 @media(max-width:560px){.map-tools{align-items:start;flex-wrap:wrap}.map-tools label{max-width:100%;width:100%;display:grid}.map-tools select{width:100%}.map-card{padding:10px}.map-tools .quiet{min-height:40px}.atlas-label{font-size:12px}}
+
+/* Colored continental artwork stays visible underneath the player's tokens. */
+.world-map{isolation:isolate;background:#0c2643}
+.world-region{fill:var(--continent);fill-opacity:.88;stroke:#10243c;stroke-width:2.8;stroke-linejoin:round}
+.world-map .cell:nth-of-type(even) .world-region{fill-opacity:.79}
+.world-map .cell:hover .world-region,.world-map .cell:focus-visible .world-region,.world-map .cell.selected .world-region{fill-opacity:1;stroke:#fff1d1;stroke-width:5}
+.world-map .cell.possible .world-region{stroke:#fff1d1;stroke-width:4;stroke-dasharray:8 5}
+.world-ocean-name,.world-continent,.world-tile-label,.world-link{pointer-events:none}
+.world-ocean-name{fill:#9de0f0;opacity:.58;font:700 16px var(--sans);letter-spacing:.18em}
+.world-continent{fill:#e7f5ff;font:800 15px var(--sans);letter-spacing:.08em;paint-order:stroke;stroke:#142d46;stroke-width:3px}
+.world-territory-name{fill:#fff;font:800 15px var(--sans);paint-order:stroke;stroke:#10243c;stroke-width:3.2px;stroke-linejoin:round}
+.world-link{fill:none;stroke:#f1faff;stroke-width:2.4;stroke-dasharray:5 5;opacity:.82}
+.world-tile-label .world-token{visibility:hidden;fill:var(--shade);stroke:#132139;stroke-width:2.5}
+.world-tile-label.has-owner .world-token{visibility:visible}
+.world-tile-label .atlas-score{fill:#17202b;font:800 14px var(--sans)}
+.map-scroll.zoom #board.world-map{min-width:1240px}
+@media(max-width:680px){.map-scroll.zoom #board.world-map{min-width:1140px}}
+.world-map .z0{--continent:#f8ae4e}.world-map .z1{--continent:#46cc71}.world-map .z2{--continent:#51baf6}
+.world-map .z3{--continent:#f055a7}.world-map .z4{--continent:#f9da61}.world-map .z5{--continent:#f2756d}
+#rules h3{font-size:1rem;margin-bottom:6px}.rule-quick{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+#rules .rule-quick li{border:1px solid var(--edge);padding:4px 8px;border-radius:7px;margin-bottom:0}

@@ -1,11 +1,12 @@
-import {board,zones,byId,maxPlayers,legacyBoard,legacyZones} from "./board.mjs";
+import {board,zones,byId,maxPlayers,legacyBoard,legacyZones,illustratedBoard,illustratedById} from "./board.mjs";
 
 export class GameError extends Error{constructor(message,status=400){super(message);this.status=status;}}
 const rule=(ok,message,status)=>{if(!ok)throw new GameError(message,status);};
 const classic=s=>s.mode==="classic";
-const boardFor=s=>classic(s)?board:legacyBoard;
+const illustrated=s=>classic(s)&&s.ruleset==="illustrated";
+const boardFor=s=>illustrated(s)?illustratedBoard:classic(s)?board:legacyBoard;
 const zonesFor=s=>classic(s)?zones:legacyZones;
-const area=(s,id)=>byId(id,classic(s));
+const area=(s,id)=>illustrated(s)?illustratedById(id):byId(id,classic(s));
 const player=(s,id)=>s.players.find(p=>p.id===id);
 const owned=(s,id)=>Object.values(s.land).filter(t=>t.owner===id).length;
 const ownsRegion=(s,id,z)=>boardFor(s).filter(t=>t.z===z).every(t=>s.land[t.id]?.owner===id);
@@ -22,7 +23,7 @@ export function draw(max){
   const b=new Uint32Array(1), ceiling=Math.floor(4294967296/max)*max;
   do{crypto.getRandomValues(b);}while(b[0]>=ceiling);return b[0]%max;
 }
-export function fresh(code,p){return{code,mode:"classic",host:p.id,players:[p],phase:"lobby",turn:null,round:0,reserve:0,land:{},winner:null,lastFight:null,log:[]};}
+export function fresh(code,p){return{code,mode:"classic",ruleset:"illustrated",host:p.id,players:[p],phase:"lobby",turn:null,round:0,reserve:0,land:{},winner:null,lastFight:null,log:[]};}
 function shuffled(list,rand){for(let i=list.length-1;i>0;i--){const j=rand(i+1);[list[i],list[j]]=[list[j],list[i]];}return list;}
 function initTurn(s,id){
   const awarded=zonesFor(s).map((z,i)=>ownsRegion(s,id,i)?z.bonus:0);
@@ -52,7 +53,7 @@ function checkVictory(s,id){
 }
 function nextTrade(s){return tradeValues[s.tradeCount]??(25+5*(s.tradeCount-tradeValues.length));}
 function drawCard(s,id,rand){
-  if(s.hands[id].length>=5)return;
+  if(!illustrated(s)&&s.hands[id].length>=5)return;
   if(!s.deck.length&&s.discard.length){s.deck=shuffled(s.discard,rand);s.discard=[];}
   if(s.deck.length){s.hands[id].push(s.deck.pop());note(s,player(s,id).name+" recebeu uma carta.");}
 }
@@ -142,22 +143,38 @@ export function apply(s,id,a,rand=draw){
       if(conquered){
         const old=target.owner;
         const march=Math.max(1,Math.min(size-lossA,source.troops-1));
-        source.troops-=march;target.troops=march;target.owner=id;
+        const manual=illustrated(s);
+        source.troops-=manual?1:march;target.troops=manual?1:march;target.owner=id;
+        if(manual&&march>1){s.occupation={from:a.from,to:a.to,max:march};s.phase="occupy";}
         note(s,p.name+" conquistou "+area(s,a.to).name+".");
         if(classic(s)){
           s.conquered=true;
           if(!owned(s,old)){
             s.defeated[old]=id;
             for(const rival of s.players)if(rival.id!==id&&s.objectives[rival.id]?.target===old)s.objectives[rival.id]={territories:24};
-            const loot=shuffled([...s.hands[id],...s.hands[old]],rand);
-            s.hands[id]=loot.slice(0,5);s.discard.push(...loot.slice(5));s.hands[old]=[];
+            if(illustrated(s)){
+              const taken=shuffled([...s.hands[old]],rand),space=Math.max(0,5-s.hands[id].length);
+              s.hands[id].push(...taken.slice(0,space));s.discard.push(...taken.slice(space));s.hands[old]=[];
+            }else{
+              const loot=shuffled([...s.hands[id],...s.hands[old]],rand);
+              s.hands[id]=loot.slice(0,5);s.discard.push(...loot.slice(5));s.hands[old]=[];
+            }
             note(s,player(s,old).name+" foi eliminado.");
           }
         }
       } else note(s,p.name+" atacou "+area(s,a.to).name+".");
       s.lastFight={attacker,defender,lossA,lossD,conquered,from:a.from,to:a.to};
-      if(conquered)checkVictory(s,id);
+      if(conquered&&s.phase!=="occupy")checkVictory(s,id);
       return;
+    }
+    case "occupy":{
+      rule(illustrated(s)&&s.phase==="occupy"&&s.occupation,"Não há uma conquista pendente.");
+      const {from,to,max}=s.occupation;
+      rule(Number.isInteger(a.amount)&&a.amount>=1&&a.amount<=max,"Escolha de 1 a "+max+" exércitos para ocupar.");
+      s.land[from].troops-=a.amount-1;s.land[to].troops+=a.amount-1;
+      delete s.occupation;s.phase="attack";
+      note(s,p.name+" ocupou "+area(s,to).name+" com "+a.amount+" exército(s).");
+      checkVictory(s,id);return;
     }
     case "position":
       rule(s.phase==="attack","Você já saiu da fase de ataque.");
@@ -192,7 +209,7 @@ function end(s,rand){
 export function view(s,id,rev){
   const {deck,discard,hands,objectives,defeated,moveBudget,players,...safe}=s;
   return {...safe,players:players.map(p=>({id:p.id,name:p.name,cards:hands?.[p.id]?.length??0})),me:id,rev,
-    hand:(hands?.[id]??[]).map(key=>cardMap.get(key)),objective:objectiveText(s,objectives?.[id]),
+    hand:(hands?.[id]??[]).map(key=>{const card=cardMap.get(key);return illustrated(s)&&key==="bolivia"?{...card,name:"Peru"}:card;}),objective:objectiveText(s,objectives?.[id]),
     winnerObjective:s.winner?objectiveText(s,objectives?.[s.winner]):null,
     moveBudget:s.turn===id&&s.phase==="move"?moveBudget:undefined,
     nextTrade:classic(s)&&s.phase!=="lobby"?nextTrade(s):null};

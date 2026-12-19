@@ -1,11 +1,11 @@
 # WAR · Conquista Mundial
 
-Adaptação digital independente em português, para **2 a 6 pessoas**. O tabuleiro incorpora os 42 territórios e os seis continentes da edição clássica, em cartografia vetorial própria e esquemática, sem reproduzir a arte da Grow. O modo de dois jogadores é uma adaptação. As salas antigas continuam com seu mapa e regras anteriores.
+Adaptação digital independente em português, para **2 a 6 pessoas**. O tabuleiro incorpora os 42 territórios e os seis continentes da edição clássica, em cartografia vetorial própria com regiões clicáveis, baseada na organização, nas cores e nas travessias do tabuleiro de referência, sem reproduzir a arte da Grow. O modo de dois jogadores é uma adaptação. As salas antigas continuam com seu mapa e regras anteriores.
 
-1. Crie uma sala com um apelido e copie o convite. O acesso ao site hospedado continua privado; convidados também precisam de autorização para abrir o site.
-2. Os amigos entram com o código da sala. O anfitrião começa. Cada pessoa vê apenas seu próprio objetivo secreto e suas cartas.
+1. Crie uma sala com um apelido e copie o convite. Quem tem o link pode abrir o site; o código é usado para entrar em uma sala.
+2. Os amigos entram com o código da sala. O anfitrião inicia a partida; o turno começa com quem receberia a próxima carta de território. Cada pessoa vê apenas seu próprio objetivo secreto e suas cartas.
 3. A primeira rodada é de preparação. A partir da segunda, distribua os reforços, ataque, desloque exércitos e receba uma carta se conquistou território. Troque cartas por reforços, e cumpra o objetivo para vencer.
-4. Use **Regras** no site para consultar a sequência, os bônus e as regras de dados. A defesa rola automaticamente o número máximo de dados e o avanço após a conquista é automático nesta adaptação.
+4. Use **Regras** no site para consultar a sequência, os bônus e as regras de dados. A defesa rola automaticamente o número máximo de dados nesta adaptação. Em novas salas, quem conquista escolhe quantos exércitos avançam, até o limite do último ataque.
 
 A sala guarda as jogadas e permite retomar no mesmo navegador. Use apelidos: os jogadores da sala podem vê-los. Salas sem atualização por 24 horas expiram.
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {apply,fresh,view} from "../worker/game.mjs";
-import {board} from "../worker/board.mjs";
+import {board,illustratedBoard,illustratedById} from "../worker/board.mjs";
 import worker from "../dist/server/index.js";
 import {localDb} from "../scripts/local-db.mjs";
 test("duas sessões independentes, convite, turno, atualização e retomada",async()=>{
@@ -63,7 +63,13 @@ test("dados, empates, ocupação, última conquista e privacidade",()=>{
  assert.equal(s.lastFight.lossA,1);assert.equal(s.land[target.id].owner,"b");
  const seq=[5,5,0];
  apply(s,"a",{op:"attack",from:orig.id,to:target.id,amount:2},()=>seq.shift());
+ assert.equal(s.phase,"occupy");assert.equal(s.land[target.id].troops,1);
+ assert.throws(()=>apply(s,"b",{op:"occupy",amount:1}),/Não é a sua vez/);
+ assert.throws(()=>apply(s,"a",{op:"position"}),/fase de ataque/);
+ assert.throws(()=>apply(s,"a",{op:"occupy",amount:3}),/de 1 a 2/);
+ apply(s,"a",{op:"occupy",amount:1});
  assert.equal(s.phase,"done");assert.equal(s.winner,"a");assert.ok(s.land[orig.id].troops>0);
+ assert.equal(s.occupation,undefined);
  assert.equal(view(s,"a",1).players[0].proof,undefined);
 });
 test("mapa clássico completo e simétrico; partidas antigas continuam operando",()=>{
@@ -111,4 +117,34 @@ test("até seis pessoas com objetivos privados e baralho novo não exposto",()=>
  assert.equal(s.deck.length,44);assert.equal(v.deck,undefined);
  assert.ok(v.objective);assert.equal(v.objectives,undefined);
  assert.equal(Object.values(s.land).filter(t=>t.owner==="a").length,7);
+});
+
+test("tabuleiro ilustrado: 42 regiões, conexões simétricas e travessias da referência",()=>{
+  const seen=new Set(), queue=[illustratedBoard[0]];
+  while(queue.length){
+    const t=queue.pop();if(seen.has(t.id))continue;
+    seen.add(t.id);
+    for(const id of t.neighbors){const other=illustratedById(id);assert.ok(other?.neighbors.includes(t.id));queue.push(other);}
+  }
+  assert.equal(seen.size,42);
+  for(const [a,b] of [["alaska","vladivostok"],["brasil","argelia"],["india","sumatra"],["vietna","borneo"],["china","japao"]]) assert.ok(illustratedById(a).neighbors.includes(b));
+  assert.ok(!illustratedById("vietna").neighbors.includes("sumatra"));
+  assert.equal(illustratedById("bolivia").name,"Peru");
+});
+test("na eliminação, conserva a mão e recebe somente cartas necessárias do rival",()=>{
+  const s=fresh("ABCDEFGH",{id:"a",name:"A"});s.players.push({id:"b",name:"B"},{id:"c",name:"C"});
+  apply(s,"a",{op:"start"},()=>0);
+  s.phase="attack";s.turn="a";s.round=2;s.objectives.a={territories:42};
+  s.land.alaska={owner:"a",troops:5};
+  for(const t of Object.values(s.land))if(t.owner==="b")t.owner="c";
+  s.land.vladivostok={owner:"b",troops:1};
+  const own=["brasil","j1","alaska","ottawa"], rival=["india","japao","china"];
+  s.hands.a=[...own];s.hands.b=[...rival];
+  s.deck=["california"];
+  const seq=[5,5,0];apply(s,"a",{op:"attack",from:"alaska",to:"vladivostok",amount:2},()=>seq.shift()??0);
+  apply(s,"a",{op:"occupy",amount:2});
+  assert.equal(s.land.alaska.troops,3);assert.equal(s.land.vladivostok.troops,2);
+  assert.deepEqual(s.hands.a.slice(0,4),own);assert.ok(rival.includes(s.hands.a[4]));assert.equal(s.hands.b.length,0);
+  apply(s,"a",{op:"position"});apply(s,"a",{op:"end"});
+  assert.equal(s.hands.a.length,6);assert.equal(s.hands.a.at(-1),"california");
 });

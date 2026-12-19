@@ -1,9 +1,10 @@
-import {board,zones,byId,legacyBoard,legacyZones,coastlines,oceanLinks} from "/board.mjs";
+import {board,zones,byId,legacyBoard,legacyZones,coastlines,oceanLinks,illustratedBoard,illustratedZones,illustratedById} from "/board.mjs";
+import {territoryArtwork,routeArtwork} from "/atlas.mjs";
 const $=id=>document.getElementById(id);
 const ns="http://www.w3.org/2000/svg";
 const codeRE=/^[2-9A-HJ-NP-Z]{8}$/;
 const saveKey="war-room-v1";
-const phaseLabel={lobby:"Sala de espera",reinforce:"1 · Reforços",attack:"2 · Ataque",move:"3 · Movimentação",setupEnd:"Fim da preparação",done:"Fim de partida"};
+const phaseLabel={lobby:"Sala de espera",reinforce:"1 · Reforços",attack:"2 · Ataque",occupy:"Ocupar conquista",move:"3 · Movimentação",setupEnd:"Fim da preparação",done:"Fim de partida"};
 let currentMap=null, tradePicked=[], room=null,token="",timer=0,busy=false,refreshing=false,from=null,to=null,noticeTimer=0,netFailed=false,sessionGeneration=0;
 const params=new URLSearchParams(location.search);
 const inviteCode=(params.get("sala")||"").toUpperCase();
@@ -18,9 +19,10 @@ function elem(tag,text,cl){const e=document.createElement(tag);if(text!==undefin
 function vec(tag,attrs={}){const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;}
 function replace(id,values){$(id).replaceChildren(...values);}
 const isClassic=()=>!room||room.mode==="classic";
-const getArea=id=>byId(id,isClassic());
-const mapBoard=()=>isClassic()?board:legacyBoard;
-const mapZones=()=>isClassic()?zones:legacyZones;
+const isIllustrated=()=>!room||room.ruleset==="illustrated";
+const getArea=id=>isIllustrated()?illustratedById(id):byId(id,isClassic());
+const mapBoard=()=>isIllustrated()?illustratedBoard:isClassic()?board:legacyBoard;
+const mapZones=()=>isIllustrated()?illustratedZones:isClassic()?zones:legacyZones;
 const pos=t=>[t.x,t.y];
 function hex(t){
   const [x,y]=pos(t);
@@ -40,7 +42,53 @@ function arc(a,b){
   const strength=Math.min(32,Math.hypot(xx-x,yy-y)/7);
   return "M"+x+" "+y+" Q"+((x+xx)/2)+" "+((y+yy)/2-strength)+" "+xx+" "+yy;
 }
+function bindTerritory(cell,t,preview){
+  if(preview)return;
+  cell.setAttribute("tabindex","0");cell.setAttribute("role","button");
+  cell.addEventListener("click",()=>pick(t.id));
+  cell.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();pick(t.id);}});
+}
+function vectorTitle(text){const t=vec("title");t.textContent=text;return t;}
+const artZone=[
+ [427,249,"AMÉRICA DO NORTE"],[325,785,"AMÉRICA DO SUL"],[700,286,"EUROPA"],
+ [663,718,"ÁFRICA"],[980,189,"ÁSIA"],[1105,856,"OCEANIA"]
+];
+function illustratedMap(svg,preview){
+  svg.classList.add("world-map");svg.setAttribute("viewBox","25 95 1450 930");
+  const defs=vec("defs");
+  const grad=vec("radialGradient",{id:svg.id+"-water",cx:"42%",cy:"30%",r:"82%"});
+  grad.append(vec("stop",{offset:"0%","stop-color":"#235477"}),vec("stop",{offset:"100%","stop-color":"#071d37"}));defs.append(grad);
+  svg.replaceChildren(defs,vec("rect",{x:25,y:95,width:1450,height:930,rx:16,fill:"url(#"+svg.id+"-water)"}));
+  for(let y=180;y<1025;y+=105)svg.append(vec("path",{class:"atlas-grid",d:"M25 "+y+" Q750 "+(y-105)+" 1475 "+y}));
+  for(let x=140;x<1460;x+=140)svg.append(vec("path",{class:"atlas-grid",d:"M"+x+" 96 Q"+(750+(x-750)*.74)+" 530 "+x+" 1024"}));
+  for(const [x,y,name] of [[190,705,"PACÍFICO"],[624,843,"ATLÂNTICO"],[992,713,"ÍNDICO"],[1375,665,"PACÍFICO"]]){
+    const t=vec("text",{x,y,class:"world-ocean-name","text-anchor":"middle"});t.textContent=name;svg.append(t);
+  }
+  for(const t of illustratedBoard){
+    const cell=vec("g",{class:"cell z"+t.z,"data-key":t.id,"aria-label":t.name});
+    const path=vec("path",{class:"world-region",d:territoryArtwork[t.id][2]});
+    cell.append(path,vectorTitle(t.name));bindTerritory(cell,t,preview);svg.append(cell);
+  }
+  for(const [a,b,d] of routeArtwork){
+    svg.append(vec("path",{class:"world-link",d}));
+  }
+  svg.append(vec("g",{class:"active-routes","aria-hidden":"true"}));
+  for(const [x,y,name] of artZone){
+    const t=vec("text",{x,y,class:"world-continent","text-anchor":"middle"});t.textContent=name;svg.append(t);
+  }
+  for(const t of illustratedBoard){
+    const {x,y}=t;
+    const cell=svg.querySelector('[data-key="'+t.id+'"]');
+    const g=vec("g",{class:"world-tile-label z"+t.z,"data-label":t.id});
+    g.setAttribute("aria-hidden","true");
+    const name=vec("text",{x,y,"text-anchor":"middle",class:"world-territory-name"});name.textContent=t.name;
+    const disk=vec("circle",{cx:x,cy:y+19,r:12,class:"world-token"});
+    const score=vec("text",{x,y:y+24,"text-anchor":"middle",class:"atlas-score"});
+    g.append(name,disk,score);svg.append(g);
+  }
+}
 function makeMap(svg,isPreview=false,isAtlas=true){
+  svg.classList.remove("world-map");svg.setAttribute("viewBox","0 0 950 490");
   svg.replaceChildren(vec("rect",{x:0,y:0,width:950,height:490,rx:16,class:"atlas-ocean"}));
   for(let y=38;y<480;y+=46)svg.append(vec("path",{class:"atlas-grid",d:"M14 "+y+"h922"}));
   for(let x=55;x<930;x+=78)svg.append(vec("path",{class:"atlas-grid",d:"M"+x+" 18v451"}));
@@ -71,14 +119,21 @@ function makeMap(svg,isPreview=false,isAtlas=true){
     svg.append(cell);
   }
 }
-makeMap($("preview"),true);
+illustratedMap($("preview"),true);
 function renderMap(){
-  if(currentMap!==isClassic()){
-    currentMap=isClassic();makeMap($("board"),false,currentMap);
+  const boardEl=$("board"), mode=isIllustrated()?"illustrated":isClassic()?"classic":"legacy";
+  if(currentMap!==mode){
+    currentMap=mode;
+    if(isIllustrated())illustratedMap(boardEl,false);
+    else makeMap(boardEl,false,isClassic());
   }
-  const boardEl=$("board"), group=boardEl.querySelector(".active-routes"), focus=getArea(from||to);
+  const group=boardEl.querySelector(".active-routes"), focus=getArea(from||to);
   if(group){
-    group.replaceChildren(...(focus?focus.neighbors.filter(b=>![focus.id,b].includes("alaska")||![focus.id,b].includes("vladivostok")).map(b=>vec("path",{class:"atlas-link highlight",d:arc(focus,getArea(b))})):[]));
+    group.replaceChildren(...(focus?focus.neighbors.map(b=>{
+      const sea=isIllustrated()&&routeArtwork.find(([a,k])=>[a,k].includes(focus.id)&&[a,k].includes(b));
+      if(!sea&&[focus.id,b].includes("alaska")&&[focus.id,b].includes("vladivostok"))return null;
+      return vec("path",{class:"atlas-link highlight",d:sea?sea[2]:arc(focus,getArea(b))});
+    }).filter(Boolean):[]));
   }
   const selected=$("territory").value;
   const options=[new Option("Escolha no mapa ou na lista","")];
@@ -89,12 +144,16 @@ function renderMap(){
     node.setAttribute("class","cell "+(tile?"p"+slot(tile.owner):"z"+t.z)+(t.id===from||t.id===to?" selected":"")+(can?" possible":""));
     node.setAttribute("aria-label",name);node.setAttribute("aria-pressed",String(t.id===from||t.id===to));
     node.querySelector("title").textContent=name;
-    node.querySelector(".atlas-score,.troops").textContent=tile?tile.troops:"";
+    if(isIllustrated()){
+      const label=boardEl.querySelector('[data-label="'+t.id+'"]');
+      label.setAttribute("class","world-tile-label "+(tile?"p"+slot(tile.owner)+" has-owner":"z"+t.z));
+      label.querySelector(".atlas-score").textContent=tile?tile.troops:"";
+    }else node.querySelector(".atlas-score,.troops").textContent=tile?tile.troops:"";
     options.push(new Option(name,t.id));
   }
   $("territory").replaceChildren(...options);
   $("territory").value=selected;
-  replace("legend",mapZones().map((z,i)=>{const s=elem("span",undefined,"z"+i);s.append(elem("i"),document.createTextNode(z.name+" (+"+z.bonus+")"));return s;}));
+  replace("legend",mapZones().map((z,i)=>{const s=elem("span",undefined,"z"+i);if(isIllustrated())s.style.setProperty("--shade",z.color);s.append(elem("i"),document.createTextNode(z.name+" (+"+z.bonus+")"));return s;}));
 }
 function renderPrivate(){
   const panel=$("private-panel"),hand=room.hand||[];
@@ -135,6 +194,10 @@ function renderActions(){
     a.textContent="Rolar dados";a.disabled=!(ready&&!own&&source.troops>1)||busy;
     next.textContent="Encerrar ataques";next.disabled=busy;
     pre.hidden=!isClassic()||!ready;num.max=Math.max(1,Math.min(3,(source?.troops||1)-1));$("amount-caption").textContent="Dados de ataque";
+  }else if(phase==="occupy"){
+    a.textContent="Confirmar ocupação";a.disabled=busy;
+    next.hidden=true;pre.hidden=false;num.max=room.occupation.max;
+    $("amount-caption").textContent="Exércitos no território conquistado";
   }else if(phase==="setupEnd"){
     a.hidden=true;next.textContent="Passar a vez";next.disabled=busy;
   }else{
@@ -146,7 +209,9 @@ function renderActions(){
   }
   $("reset").hidden=!from&&!to;
   if(!pre.hidden)num.value=String(Math.max(1,Math.min(Number(num.value)||1,Number(num.max)||1)));
-  selection.textContent=[getArea(from)?.name,getArea(to)?.name].filter(Boolean).join("  →  ");
+  selection.textContent=phase==="occupy"
+    ? "Ocupe "+getArea(room.occupation.to).name+" com 1 a "+room.occupation.max+" exércitos."
+    : [getArea(from)?.name,getArea(to)?.name].filter(Boolean).join("  →  ");
 }
 function render(){
   if(!room)return;
@@ -161,7 +226,7 @@ function render(){
   $("round").textContent=room.round?"Rodada "+room.round:mapBoard().length+" territórios";
   const activePlayer=player(room.turn),winner=player(room.winner),count=id=>Object.values(room.land).filter(t=>t.owner===id).length;
   $("turn-text").textContent=winner?winner.name+" venceu!":activePlayer?(active()?"Sua vez":"Vez de "+activePlayer.name):room.players.length+" de "+(isClassic()?6:4)+" jogadores";
-  const details={lobby:"Os jogadores que entram aparecem aqui.",done:room.winnerObjective||"A partida terminou. Volte ao início para jogar outra.",reinforce:(isClassic()&&room.round===1?"Primeira rodada: só reforços. ":"")+"Distribua "+room.reserve+" reforço(s).",setupEnd:"Seus reforços foram colocados. Passe a vez para preparar o próximo jogador.",attack:"Selecione um território seu e um vizinho rival. Você pode atacar mais de uma vez.",move:"Mova tropas entre vizinhos seus, ou passe a vez."};
+  const details={lobby:"Os jogadores que entram aparecem aqui.",done:room.winnerObjective||"A partida terminou. Volte ao início para jogar outra.",reinforce:(isClassic()&&room.round===1?"Primeira rodada: só reforços. ":"")+"Distribua "+room.reserve+" reforço(s).",setupEnd:"Seus reforços foram colocados. Passe a vez para preparar o próximo jogador.",attack:"Selecione um território seu e um vizinho rival. Você pode atacar mais de uma vez.",occupy:"Escolha quantos exércitos avançam antes de continuar os ataques.",move:"Mova tropas entre vizinhos seus, ou passe a vez."};
   $("instructions").textContent=active()||["lobby","done"].includes(room.phase)?details[room.phase]:(count(room.me)?"Acompanhe as jogadas no tabuleiro.":"Você ainda pode acompanhar o fim da partida.");
   replace("players",room.players.map((p,i)=>{
     const li=elem("li"),a=elem("span",undefined,"player-chip p"+i);
@@ -180,7 +245,7 @@ function render(){
   }
 }
 function pick(key){
-  if(!active()||busy||room.phase==="setupEnd"){const t=getArea(key);if(t)feedback(t.name+" · "+mapZones()[t.z].name);return;}
+  if(!active()||busy||["setupEnd","occupy"].includes(room.phase)){const t=getArea(key);if(t)feedback(t.name+" · "+mapZones()[t.z].name);return;}
   const t=state(key),owner=t.owner===room.me;
   $("amount").value="1";
   if(room.phase==="reinforce"){
@@ -274,7 +339,7 @@ $("reset").onclick=()=>{resetSelection();render();};
 $("advance").onclick=()=>act(room.phase==="attack"?"position":"end");
 $("action").onclick=()=>{
   const amount=Number($("amount").value);
-  act(room.phase==="reinforce"?"reinforce":room.phase==="attack"?"attack":"move",{from,to,amount});
+  act(room.phase==="reinforce"?"reinforce":room.phase==="attack"?"attack":room.phase==="occupy"?"occupy":"move",{from,to,amount});
 };
 $("invite").onclick=async()=>{
   const u=new URL("/",location.href);u.searchParams.set("sala",room.code);

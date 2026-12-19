@@ -1,3 +1,4 @@
+import {territoryArtwork,routeArtwork} from "./atlas.mjs";
 // Nomes e continentes da edição clássica. A cartografia vetorial é esquemática e original.
 export const zones=[
  {name:"América do Norte",bonus:5,color:"#ed9c5c"},
@@ -51,3 +52,26 @@ export const legacyBoard=legacyNames.flatMap((group,z)=>group.map((name,i)=>{
 const legacyIndex=new Map(legacyBoard.map(t=>[t.id,t]));
 export const byId=(id,classic=true)=>(classic?index:legacyIndex).get(id);
 export const maxPlayers=6;
+
+// Topology of the illustrated edition, kept separate so ongoing rooms don't change.
+export const illustratedZones=zones.map((z,i)=>({...z,color:["#f8ae4e","#46cc71","#51baf6","#f055a7","#f9da61","#f2756d"][i]}));
+const borders=[
+ ["alaska","mackenzie vancouver"],["mackenzie","vancouver ottawa"],["vancouver","ottawa california"],["ottawa","labrador california nova-york"],["labrador","nova-york"],["california","nova-york mexico"],["nova-york","mexico"],
+ ["venezuela","brasil bolivia"],["brasil","bolivia argentina"],["bolivia","argentina"],
+ ["suecia","alemanha moscou"],["franca","alemanha polonia"],["alemanha","polonia"],["polonia","moscou"],["moscou","oriente aral omsk"],
+ ["argelia","egito sudao congo"],["egito","sudao oriente"],["sudao","congo africa-sul"],["congo","africa-sul"],
+ ["oriente","aral india"],["aral","omsk dudinka tchita china india"],["omsk","dudinka"],["dudinka","siberia tchita"],["siberia","tchita vladivostok"],["tchita","vladivostok mongolia"],["vladivostok","mongolia"],["mongolia","china"],["china","india vietna"],["india","vietna"]
+];
+export const illustratedBoard=board.map(t=>{
+  const [x,y]=territoryArtwork[t.id];
+  return {...t,name:t.id==="bolivia"?"Peru":t.name,x,y,neighbors:[]};
+});
+const illustratedIndex=new Map(illustratedBoard.map(t=>[t.id,t]));
+for(const [id,others] of [...borders,...routeArtwork]){
+  for(const other of others.split(" ")){
+    const a=illustratedIndex.get(id),b=illustratedIndex.get(other);
+    if(!a.neighbors.includes(other))a.neighbors.push(other);
+    if(!b.neighbors.includes(id))b.neighbors.push(id);
+  }
+}
+export const illustratedById=id=>illustratedIndex.get(id);
